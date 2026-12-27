@@ -65,6 +65,9 @@ function! which_key#mappings#parse(key, dict, visual) " {{{
     if empty(mapd) || mapd.lhs =~? '<Plug>.*' || mapd.lhs =~? '<SNR>.*'
       continue
     endif
+    if mapd.expr
+      let mapd.expr_lhs = mapd.lhs
+    endif
     if has_key(mapd, 'desc')
       let mapd.rhs = mapd.desc
       unlet mapd.desc
@@ -102,15 +105,6 @@ function! which_key#mappings#parse(key, dict, visual) " {{{
     let mapd.lhs = substitute(mapd.lhs, '<C-I>', '<Tab>', 'g')
     let mapd.rhs = substitute(mapd.rhs, '<SID>', '<SNR>'.mapd['sid'].'_', 'g')
 
-    " eval the expression as the final {rhs}
-    " Ref #60
-    if mapd.expr
-      try
-        let mapd.rhs = eval(mapd.rhs)
-      catch /.*/
-      endtry
-    endif
-
     if mapd.lhs !=# '' && mapd.display !~# 'WhichKey.*'
       if (match(mapd.mode, visual ? '[vx ]' : '[n ]') >= 0)
         let mapd.lhs = s:string_to_keys(mapd.lhs)
@@ -121,8 +115,10 @@ function! which_key#mappings#parse(key, dict, visual) " {{{
 endfunction
 
 function! s:escape(mapping) abort " {{{
-  let feedkeyargs = a:mapping.noremap ? 'nt' : 'mt'
-  let rhs = substitute(a:mapping.rhs, '\c<Leader>', get(g:, 'mapleader', '\'), 'g')
+  " Replay an expression mapping so Vim evaluates it in its normal context.
+  let feedkeyargs = a:mapping.expr || !a:mapping.noremap ? 'mt' : 'nt'
+  let rhs = a:mapping.expr ? a:mapping.expr_lhs : a:mapping.rhs
+  let rhs = substitute(rhs, '\c<Leader>', get(g:, 'mapleader', '\'), 'g')
   let rhs = substitute(rhs, '\c<LocalLeader>', get(g:, 'maplocalleader', '\'), 'g')
   let rhs = substitute(rhs, '\', '\\\\', 'g')
   let rhs = substitute(rhs, '<\([^<>]*\)>', '\\<\1>', 'g')
